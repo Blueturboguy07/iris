@@ -262,6 +262,25 @@ jobs:
           printf '%s\n' "$BUILD" > dist/Iris-assistant.dmg.bundle-version
           echo "Iris build number: $BUILD"
 
+      # A release whose build number does not rise gives Mac users no update,
+      # and no error anywhere: Sparkle simply sees nothing newer. 0.9.17 and
+      # 0.9.18 both shipped build 33. This step compares the dmg's build number
+      # with the latest public release's (its .bundle-version file, or its dmg
+      # for releases before 0.9.19). It FAILS a tag build and a publish run,
+      # before anything is uploaded (publish needs this job). A dry run
+      # (publish=false on a branch) uploads nothing, so it only warns.
+      # Windows needs no such step: it compares the release tag with
+      # package.json's version, and "Check the Windows version matches the tag"
+      # already enforces that.
+      - name: Check the build number is higher than the latest public release
+        working-directory: iris-macos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          THIS_TAG: ${{ startsWith(github.ref, 'refs/tags/iris-v') && github.ref_name || '' }}
+          GUARD_MODE: ${{ (inputs.publish || startsWith(github.ref, 'refs/tags/iris-v')) && 'fail' || 'warn' }}
+        run: bash scripts/check-build-number-rises.sh "$(cat dist/Iris-assistant.dmg.bundle-version)" "$THIS_TAG" "$GUARD_MODE"
+
       - name: Check the build opens
         working-directory: iris-macos
         env:

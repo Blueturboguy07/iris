@@ -52,7 +52,8 @@ export interface Wallet {
   claim_state: "anonymous" | "claimed"; claim_url: string | null; account: { handle: string | null } | null;
   plan: { kind: "none" | "plan" | "pack"; label: string | null }; balance_micros: number; top_up_url: string; linked_at: string | null;
 }
-export type GateAction = "sign_in" | "retry" | "get_plan" | "connect" | "own_key";
+/** "without_iris" and "later" are Iris's own (blind test r2): the pay box links to Direct install, and its X closes it. */
+export type GateAction = "sign_in" | "retry" | "get_plan" | "connect" | "own_key" | "without_iris" | "later";
 export interface GateScreen { id: "sign_in" | "unreachable" | "choose"; title: string; body: string; note: string | null; buttons: { action: GateAction; label: string }[] }
 /** show(): draw the screen and resolve with the button pressed. When `signal` aborts, close it (the promise may stay pending). */
 export interface GateUI { show(screen: GateScreen, signal: AbortSignal): Promise<GateAction>; openUrl(url: string): unknown }
@@ -144,6 +145,36 @@ export async function readWallet(key: string): Promise<{ status: number; wallet:
 }
 
 const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(2)}`;
+
+/**
+ * The app a person came to Iris for, when an iris://guide/<slug> link reached
+ * Iris during the gate (src/main/index.ts). Only a slug is kept.
+ */
+let appWaitingForTheGate: string | null = null;
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export function setAppWaitingForTheGate(slug: string | null): void {
+  appWaitingForTheGate = slug && SLUG.test(slug) && slug.length <= 64 ? slug : null;
+}
+/**
+ * "Install the app without Iris" (owner decision, Dec 12 2026): the app's own
+ * page with ?download=auto starts its Direct install. When Iris does not know
+ * the app, publik's /apps/without-iris continues to the app the browser last
+ * pressed "Install Iris" for.
+ */
+export function withoutIrisUrl(): string {
+  return appWaitingForTheGate ? `${ORIGIN}/${appWaitingForTheGate}?download=auto` : `${ORIGIN}/apps/without-iris`;
+}
+/** The link under the pay screens. */
+const WITHOUT_IRIS = { action: "without_iris", label: "Install the app without Iris" } as const;
+
+/**
+ * Shows the open gate box again, so it comes to the front: an iris:// link
+ * reached Iris while the box was behind the browser. A no-op when no box is open.
+ */
+let raiseTheOpenBox: (() => void) | null = null;
+export function raiseTheGate(): void {
+  raiseTheOpenBox?.();
+}
 /** The words of the gate. The same in every publik module. */
 export function gateScreen(id: GateScreen["id"], w: Wallet | null, note: string | null = null, message?: string): GateScreen {
   if (id === "unreachable") return { id, title: "Sign in with publik", body: message ?? "publik is not reachable. Check your connection.", note, buttons: [{ action: "retry", label: "Retry" }] };
@@ -151,15 +182,16 @@ export function gateScreen(id: GateScreen["id"], w: Wallet | null, note: string 
     body: "This app uses your publik account. Click Sign in with publik, then sign in in your browser. This window continues when you are signed in." };
   const who = w?.account?.handle ? `You are signed in as @${w.account.handle}.` : "You are signed in to publik.";
   if (!w || (w.plan.kind === "none" && w.balance_micros === 0)) return { id, title: "Choose how to pay for AI", note,
-    body: `${who} This app uses AI. Get a publik plan, or use your own key.`, buttons: [{ action: "get_plan", label: "Get a plan" }, { action: "own_key", label: "Use my own key" }] };
+    body: `${who} This app uses AI. Get a publik plan, or use your own key.`, buttons: [{ action: "get_plan", label: "Get a plan" }, { action: "own_key", label: "Use my own key" }, WITHOUT_IRIS] };
   const what = w.plan.kind === "plan" ? `Your plan: ${w.plan.label ?? "publik"}.` : `Your balance: ${dollars(w.balance_micros)}.`;
   return { id, title: "Connect your plan", note, body: `${who} ${what} Connect it to use AI in this app, or use your own key.`,
-    buttons: [{ action: "connect", label: "Connect your plan" }, { action: "own_key", label: "Use my own key" }] };
+    buttons: [{ action: "connect", label: "Connect your plan" }, { action: "own_key", label: "Use my own key" }, WITHOUT_IRIS] };
 }
 
 /** Show a screen; with `until`, also poll GET /wallet every 3 s for at most 10 minutes. "done": the poll saw it; "timeout": it did not. */
-async function ask(ui: GateUI, screen: GateScreen, key?: string, until?: (w: Wallet) => boolean): Promise<GateAction | "done" | "timeout"> {
+async function ask(ui: GateUI, screen: GateScreen, key?: string, until?: (w: Wallet) => boolean): Promise<GateAction | "done" | "timeout" | "raised"> {
   const stop = new AbortController();
+  const raised = new Promise<"raised">((resolve) => { raiseTheOpenBox = () => resolve("raised"); });
   const poll = async (): Promise<"done" | "timeout"> => {
     for (const end = Date.now() + POLL_LIMIT_MS; Date.now() < end && !stop.signal.aborted; ) {
       await new Promise((r) => setTimeout(r, POLL_MS));
@@ -169,7 +201,7 @@ async function ask(ui: GateUI, screen: GateScreen, key?: string, until?: (w: Wal
     }
     return "timeout";
   };
-  try { return await Promise.race([ui.show(screen, stop.signal), ...(until ? [poll()] : [])]); } finally { stop.abort(); }
+  try { return await Promise.race([ui.show(screen, stop.signal), raised, ...(until ? [poll()] : [])]); } finally { stop.abort(); raiseTheOpenBox = null; }
 }
 
 /** The gate (see the top of the file). Resolves once the person is signed in; `choice` is null when USES_AI is false. */
@@ -195,6 +227,7 @@ export async function ensureSignedIn(ui: GateUI = terminalUI()): Promise<{ key: 
     if (!w) { await ask(ui, gateScreen("unreachable", null, null, r.message ?? undefined)); continue; }
     if (w.claim_state !== "claimed") {
       const a = await ask(ui, gateScreen("sign_in", w, signNote), c.key, signPoll ? (x) => x.claim_state === "claimed" : undefined);
+      if (a === "raised") continue; // the same screen again, in front
       if (a === "sign_in") { ui.openUrl(w.claim_url ?? c.claim_url ?? `${ORIGIN}/wallet`); signNote = "Waiting for you to sign in in your browser."; signPoll = true; }
       if (a === "timeout") { signNote = "No sign-in after 10 minutes. Click Sign in with publik to try again."; signPoll = false; }
       continue;
@@ -203,7 +236,16 @@ export async function ensureSignedIn(ui: GateUI = terminalUI()): Promise<{ key: 
     if (USES_AI && !choice) {
       if (w.plan.kind !== "none" || w.balance_micros > 0) { planNote = null; planPoll = false; } // the plan is there: Connect your plan
       const a = await ask(ui, gateScreen("choose", w, planNote), c.key, planPoll ? (x) => x.plan.kind !== "none" || x.balance_micros > 0 : undefined);
+      if (a === "raised") continue; // the same screen again, in front; the note stays
       planNote = null; planPoll = false;
+      // "Install the app without Iris" opens Direct install. It and the X
+      // ("later") close the box: Iris goes on without AI this time, stores no
+      // choice, and asks again at the next start. No plan rule changes.
+      if (a === "without_iris") ui.openUrl(withoutIrisUrl());
+      if (a === "without_iris" || a === "later") {
+        startTelemetry();
+        return { key: c.key, wallet: w, choice: null };
+      }
       if (a === "get_plan") { ui.openUrl(w.top_up_url); planNote = "Waiting for your plan. Finish in your browser."; planPoll = true; }
       if (a === "timeout") planNote = "No plan after 10 minutes. Click Get a plan to try again.";
       if (a !== "connect" && a !== "own_key") continue; // "done": the plan is there; the next screen is Connect your plan

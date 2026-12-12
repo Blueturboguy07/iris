@@ -78,9 +78,8 @@ export function balanceIsLow(balanceMicros: number): boolean {
 
 /**
  * "$1.84 left". Given a claim state, an unlinked install at $0.00 reads
- * "$0.00 · link this computer for $0.05 of free use" instead: since publik's
- * migration 0059 every new install starts there, and linking is the one way
- * to the free $0.05.
+ * "$0.00 · link this computer to your publik account" instead: since publik's
+ * migration 0059 every new install starts there.
  */
 export function balanceLine(balanceMicros: number, claimState?: PublikClaimState): string {
   return publikBalanceLine(balanceMicros, claimState);

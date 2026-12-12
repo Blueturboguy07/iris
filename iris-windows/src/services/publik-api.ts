@@ -87,21 +87,21 @@ export const WHY_IT_COSTS_SENTENCE =
  * install.
  *
  * Since publik's migration 0059 (founder, 2026-09-28) a new install is minted
- * at $0.00. The one free thing is $0.05 of use, paid once per publik account
- * when a computer is first linked to it. So this sentence must not promise free
- * usage on its own: a reader who accepts a bargain that is not on offer meets a
- * 402 on their first question instead. The first-run window shows this exact
+ * at $0.00, and since Nov 15, 2026 linking gives nothing to spend: the one free
+ * offer is the 7-day free trial of a plan, which needs a card. So this sentence
+ * promises no free usage and names no amount (blind test r2): a reader who
+ * accepts a bargain that is not on offer meets a 402 on their first question. The first-run window shows this exact
  * string (`tests/publik-api.test.ts` holds the two copies together).
  */
 export const PROVISIONING_DISCLOSURE =
-  "Iris will set up publik API on this computer so it can answer you. Your balance starts at $0.00 and no card is asked for. Linking your publik account gives $0.05 of free use, once, and you will see the balance before anything is spent.";
+  "Iris will set up publik API on this computer so it can answer you. Your balance starts at $0.00, and you see it before anything is spent. A publik plan starts with a 7-day free trial.";
 
 /**
  * What an install that is not linked to a publik account shows at $0.00, in
  * place of "$0.00 left". It is the only state a fresh install is in now, and
  * "$0.00 left" alone would read as broken rather than as one step to take.
  */
-export const UNLINKED_ZERO_BALANCE_LINE = "$0.00 · link this computer for $0.05 of free use";
+export const UNLINKED_ZERO_BALANCE_LINE = "$0.00 · link this computer to your publik account";
 
 /**
  * "$1.84 left", or `UNLINKED_ZERO_BALANCE_LINE` for an unlinked install with
@@ -225,12 +225,12 @@ export function parseInsufficientCredit(rawBody: string): PublikCreditExhausted 
 
 /**
  * Only for a 402 that arrives without the server's own sentence. It follows the
- * gateway's wording: an unlinked install is told that linking gives $0.05 of
- * free use, once; a linked one is told to add a plan or a pack.
+ * gateway's wording: an unlinked install is told to link and start the 7-day
+ * free trial; a linked one is told to add a plan or a pack.
  */
 export function insufficientCreditFallbackMessage(claimState: PublikClaimState): string {
   return claimState === "anonymous"
-    ? "Your publik API balance is too low for this request. Link this computer to your publik account for $0.05 of free use, once, or pick a plan."
+    ? "Your publik API balance is too low for this request. Link this computer to your publik account and start the 7-day free trial, or use your own key."
     : "Your publik API balance is too low for this request. Add a plan or a pack to keep going.";
 }
 
@@ -261,8 +261,8 @@ export function revokedKeyWantsReprovisioning(rawBody: string): boolean {
  * There is no "free starter" line any more. A new install is minted at $0.00
  * (publik migration 0059), so the first card an unlinked install shows is
  * `UNLINKED_ZERO_BALANCE_LINE`, and every card after that shows what is left.
- * The $0.05 of free use belongs to the publik account and arrives when the
- * computer is linked, as an ordinary balance.
+ * Linking gives nothing to spend (since Nov 15, 2026); money on the account
+ * shows as an ordinary balance.
  */
 export interface PublikCardState {
   balanceLine: string;

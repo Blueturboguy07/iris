@@ -22,7 +22,8 @@ import { classifyExternalLink, refusalMessage } from "../services/external-links
 import { boundedCommandOutput, toolSpecFor } from "../services/tool-versions";
 import { deleteRetiredSecrets, secretStorageIsAvailable } from "./secrets";
 import { PublikSetup } from "./publik-setup";
-import { ensureSignedIn, type GateUI } from "./publik";
+import { ensureSignedIn, raiseTheGate, setAppWaitingForTheGate, type GateUI } from "./publik";
+import { gateActionForResponse, gateBox } from "./gate-box";
 import { openCodexLogin } from "./codex-session";
 import { buildCanProvisionAutomatically } from "./publik-app-token";
 import type { PublikBalanceView } from "../services/publik-balance";
@@ -162,8 +163,13 @@ if (isSquirrelHookRun) {
     const intent = relaunchIntentFromArgv(argv);
     if (intent.kind === "deepLinks") {
       // While the gate is up, a link waits. No window opens before sign-in.
+      // The gate box comes to the front again, so the browser's "Open Iris"
+      // gets a visible answer, and the app the link names is kept for the
+      // pay box's "Install the app without Iris" (blind test r2).
       if (!gatePassed) {
         deepLinksHeldByTheGate.push(...intent.urls);
+        rememberTheAppOfHeldLinks(intent.urls);
+        raiseTheGate();
         return;
       }
       // Unchanged: a link is delivered, then the existing window is raised.
@@ -183,10 +189,20 @@ if (isSquirrelHookRun) {
     event.preventDefault();
     if (!gatePassed) {
       deepLinksHeldByTheGate.push(url);
+      rememberTheAppOfHeldLinks([url]);
+      raiseTheGate();
       return;
     }
     receiveDeepLink(url);
   });
+}
+
+/** The app of the last guide link among `urls`, for the gate's "Install the app without Iris". */
+function rememberTheAppOfHeldLinks(urls: readonly string[]): void {
+  for (const url of urls) {
+    const result = parseIrisDeepLink(url);
+    if (result.ok && result.link.kind === "guide") setAppWaitingForTheGate(result.link.guide.slug);
+  }
 }
 
 function registerIrisScheme(): void {
@@ -1367,15 +1383,21 @@ function setupIPC(): void {
  */
 const publikGateUI: GateUI = {
   show: async (gateScreen, signal) => {
+    // Blind test r2: with no cancel button, the box's X answered as its first
+    // button, so the X of "Choose how to pay for AI" opened Add credit. On the
+    // pay screens "Not now" is the cancel button: the X and Escape close the
+    // box ("later"). The sign-in screen keeps its one button.
+    const { labels, cancelId, defaultId } = gateBox(gateScreen);
     const result = await dialog.showMessageBox({
       title: gateScreen.title,
       message: gateScreen.title,
       detail: [gateScreen.body, gateScreen.note].filter(Boolean).join("\n\n"),
-      buttons: gateScreen.buttons.map((button) => button.label),
+      buttons: labels,
       noLink: true,
       signal,
+      ...(cancelId !== undefined ? { cancelId, defaultId } : {}),
     });
-    return gateScreen.buttons[result.response].action;
+    return gateActionForResponse(gateScreen, result.response);
   },
   openUrl: (url) => shell.openExternal(url),
 };
@@ -1386,6 +1408,12 @@ if (gotSingleInstanceLock) {
     // when this computer's install is claimed. With PUBLIK_SELF_TEST=1 it
     // prints the self-test line and exits here, so nothing may print to
     // stdout before it.
+    // The scheme is registered BEFORE the gate (blind test r2): a fresh
+    // install had no iris:// until the gate passed once, so the page's
+    // "Already installed it — try again" reached nothing while the pay box
+    // was open. A link now reaches this process and raises the gate box.
+    registerIrisScheme();
+    rememberTheAppOfHeldLinks(process.argv.filter((argument) => argument.startsWith(`${IRIS_URL_SCHEME}://`)));
     const gate = await ensureSignedIn(publikGateUI);
     gatePassed = true;
 
@@ -1401,9 +1429,8 @@ if (gotSingleInstanceLock) {
     }
     // "Use my own key": nothing changes. The person's own Anthropic key or the
     // codex route works as before, and the first-run window asks for a key
-    // when there is none.
-
-    registerIrisScheme();
+    // when there is none. "Not now" and "Install the app without Iris" pass
+    // with no choice: the same, and the gate asks again at the next start.
 
     overlayWindows = createOverlayWindows();
     companion = new CompanionManager(settings, account, overlayWindows, publikSetup);

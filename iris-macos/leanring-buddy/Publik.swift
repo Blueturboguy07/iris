@@ -110,7 +110,24 @@ enum Publik {
                                topUpURL: b["top_up_url"] as? String ?? "\(origin)/wallet"), nil)
     }
 
-    /// The words of the gate. The same in every publik module.
+    /// The app a person came to Iris for, when an iris://guide/<slug> link
+    /// reached Iris during the gate (leanring_buddyApp.swift). Only a slug.
+    nonisolated(unsafe) private(set) static var appWaitingForTheGate: String?
+    static func setAppWaitingForTheGate(_ slug: String?) {
+        appWaitingForTheGate = slug.flatMap { $0.count <= 64 && $0.range(of: "^[a-z0-9]+(-[a-z0-9]+)*$", options: .regularExpression) != nil ? $0 : nil }
+    }
+    /// "Install the app without Iris" (owner decision, Dec 12 2026): the app's
+    /// own page with ?download=auto starts its Direct install. When Iris does
+    /// not know the app, publik's /apps/without-iris continues to the app the
+    /// browser last pressed "Install Iris" for.
+    static var withoutIrisURL: URL {
+        URL(string: appWaitingForTheGate.map { "\(origin)/\($0)?download=auto" } ?? "\(origin)/apps/without-iris")!
+    }
+    /// The link under the pay screens. Iris's own (blind test r2).
+    static let withoutIrisButton = (action: "without_iris", label: "Install the app without Iris")
+
+    /// The words of the gate. The same in every publik module, plus Iris's
+    /// "Install the app without Iris" under the pay screens.
     static func gateScreen(_ id: String, _ w: Wallet? = nil, note: String? = nil, message: String? = nil) -> Screen {
         if id == "unreachable" { return Screen(id: id, title: "Sign in with publik", body: message ?? "publik is not reachable. Check your connection.", note: note, buttons: [("retry", "Retry")]) }
         if id == "sign_in" {
@@ -120,11 +137,11 @@ enum Publik {
         let who = w?.handle.map { "You are signed in as @\($0)." } ?? "You are signed in to publik."
         guard let w, w.planKind != "none" || w.balanceMicros > 0 else {
             return Screen(id: id, title: "Choose how to pay for AI", body: "\(who) This app uses AI. Get a publik plan, or use your own key.", note: note,
-                          buttons: [("get_plan", "Get a plan"), ("own_key", "Use my own key")])
+                          buttons: [("get_plan", "Get a plan"), ("own_key", "Use my own key"), withoutIrisButton])
         }
         let what = w.planKind == "plan" ? "Your plan: \(w.planLabel ?? "publik")." : String(format: "Your balance: $%.2f.", Double(w.balanceMicros) / 1_000_000)
         return Screen(id: id, title: "Connect your plan", body: "\(who) \(what) Connect it to use AI in this app, or use your own key.", note: note,
-                      buttons: [("connect", "Connect your plan"), ("own_key", "Use my own key")])
+                      buttons: [("connect", "Connect your plan"), ("own_key", "Use my own key"), withoutIrisButton])
     }
 
     /// Show a screen; with `until`, poll GET /wallet every 3 s for at most 10 minutes. "done": the poll saw it; "timeout": it did not.
@@ -177,6 +194,12 @@ enum Publik {
                 if hasPlan(w) { planNote = nil; planPoll = false } // the plan is there: Connect your plan
                 let a = await ask(ui, gateScreen("choose", w, note: planNote), key: c.key, until: planPoll ? hasPlan : nil)
                 planNote = nil; planPoll = false
+                // "Install the app without Iris" opens Direct install. It and the
+                // window's close button ("later") close the box: Iris goes on
+                // without AI this time, stores no choice, and asks again at the
+                // next start. No plan rule changes.
+                if a == "without_iris" { ui.open(withoutIrisURL) }
+                if a == "without_iris" || a == "later" { startTelemetry(); return (c.key, w, nil) }
                 if a == "get_plan", let url = URL(string: w.topUpURL) { ui.open(url); planNote = "Waiting for your plan. Finish in your browser."; planPoll = true }
                 if a == "timeout" { planNote = "No plan after 10 minutes. Click Get a plan to try again." }
                 guard a == "connect" || a == "own_key" else { continue } // "done": the plan is there; the next screen is Connect your plan

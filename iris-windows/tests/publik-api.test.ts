@@ -63,17 +63,18 @@ describe("the money vocabulary", () => {
   });
 
   it("never promises free usage a new install does not get", () => {
-    // publik migration 0059 (2026-09-28): an install is minted at $0.00, and
-    // the only free thing is $0.05 of use, once per publik account, when a
-    // computer is linked. Nothing may say an install starts with free usage.
+    // publik migration 0059 (2026-09-28): an install is minted at $0.00.
+    // Since Nov 15, 2026 linking gives nothing to spend: the one free offer is
+    // the 7-day free trial of a plan, which needs a card (blind test r2).
+    // Nothing may say an install or a link comes with free usage.
     const renderedCopy = [
       PROVISIONING_DISCLOSURE,
       UNLINKED_ZERO_BALANCE_LINE,
       insufficientCreditFallbackMessage("anonymous"),
     ].join(" ");
-    expect(renderedCopy).not.toMatch(/starts with free|free starter|free usage|small free|\$0\.25/i);
+    expect(renderedCopy).not.toMatch(/starts with free|free starter|free usage|free use|small free|\$0\.25|\$0\.05|\$0\.10/i);
     expect(PROVISIONING_DISCLOSURE).toContain("$0.00");
-    expect(PROVISIONING_DISCLOSURE).toContain("$0.05 of free use, once");
+    expect(PROVISIONING_DISCLOSURE).toContain("7-day free trial");
   });
 
   it("keeps the first-run window's disclosure word for word the same as the service's", () => {
@@ -192,7 +193,7 @@ describe("the 402", () => {
       JSON.stringify({ error: { type: "insufficient_credit", claim_state: "anonymous", top_up_url: "u" } })
     );
     expect(anonymous?.message).toBe(
-      "Your publik API balance is too low for this request. Link this computer to your publik account for $0.05 of free use, once, or pick a plan."
+      "Your publik API balance is too low for this request. Link this computer to your publik account and start the 7-day free trial, or use your own key."
     );
     const claimed = parseInsufficientCredit(
       JSON.stringify({ error: { type: "insufficient_credit", claim_state: "claimed", top_up_url: "u" } })
@@ -216,7 +217,7 @@ describe("the 402", () => {
 });
 
 describe("the publik card", () => {
-  it("asks a new, unlinked install at $0.00 to link the computer for its free use", () => {
+  it("asks a new, unlinked install at $0.00 to link the computer", () => {
     // publik migration 0059: the mint gives $0.00 and no starter. The first
     // card says so, and says what linking gives, instead of "$0.00 left".
     const card = publikCardState({
@@ -225,7 +226,7 @@ describe("the publik card", () => {
       claimUrl: "https://publikhq.com/claim/HK7F-2QWD",
       addCreditUrl: null,
     });
-    expect(card.balanceLine).toBe("$0.00 · link this computer for $0.05 of free use");
+    expect(card.balanceLine).toBe("$0.00 · link this computer to your publik account");
     expect(card.balanceLine).toBe(UNLINKED_ZERO_BALANCE_LINE);
     expect(card.whyItCosts).toBe(WHY_IT_COSTS_SENTENCE);
     expect(card.buttonLabel).toBe("Link this computer & pick a plan");

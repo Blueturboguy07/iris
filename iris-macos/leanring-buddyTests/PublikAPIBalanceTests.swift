@@ -37,8 +37,8 @@ struct PublikAPIBalanceTests {
     // MARK: Reading GET /balance
 
     @Test func anAnonymousInstallShowsItsBalanceAndLinksToTheClaimPage() throws {
-        // publik migration 0059: an install is minted at $0.00. The one free
-        // thing is $0.05 of use, once per publik account, when it is linked.
+        // publik migration 0059: an install is minted at $0.00. Linking gives
+        // nothing to spend since Nov 15, 2026.
         let snapshot = try #require(PublikAPIWalletSnapshot.parse(
             balanceResponseBody: try balanceFixture(named: "anonymous.json")
         ))
@@ -46,7 +46,7 @@ struct PublikAPIBalanceTests {
         #expect(snapshot.claimState == .anonymous)
         #expect(PublikAPIMoney.balanceLine(balanceMicros: snapshot.balanceMicros) == "$0.00 left")
         #expect(PublikAPIMoney.balanceLine(balanceMicros: snapshot.balanceMicros, claimState: snapshot.claimState)
-            == "$0.00 · link this computer for $0.05 of free use")
+            == "$0.00 · link this computer to your publik account")
         #expect(PublikAPIMoney.balanceIsLow(balanceMicros: snapshot.balanceMicros))
         #expect(PublikAPIAddCredit.urlString(for: snapshot) == "https://publikhq.com/claim/HK7F-2QWD")
     }

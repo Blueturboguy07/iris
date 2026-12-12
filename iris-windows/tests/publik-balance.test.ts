@@ -36,14 +36,14 @@ const THE_PUBLIK_KEY = "pk_live_abcdef123456_0123456789abcdef0123456789abcdef";
 
 describe("reading GET /balance", () => {
   it("shows a new, unlinked install its $0.00 and sends Add credit to the claim page", () => {
-    // publik migration 0059: an install is minted at $0.00. The one free thing
-    // is $0.05 of use, once per publik account, when the computer is linked.
+    // publik migration 0059: an install is minted at $0.00. Linking gives
+    // nothing to spend since Nov 15, 2026 (the free offer is the plan trial).
     const balance = parseBalanceResponse(balanceFixture("anonymous.json"));
     expect(balance).not.toBeNull();
     expect(balance!.balanceMicros).toBe(0);
     expect(balance!.claimState).toBe("anonymous");
     expect(balanceLine(balance!.balanceMicros, balance!.claimState)).toBe(
-      "$0.00 · link this computer for $0.05 of free use"
+      "$0.00 · link this computer to your publik account"
     );
     expect(balanceLine(balance!.balanceMicros)).toBe("$0.00 left");
     expect(balanceIsLow(balance!.balanceMicros)).toBe(true);
@@ -245,7 +245,7 @@ describe("what the tray, settings and chat title are handed", () => {
         ...anonymous,
       })
     ).toEqual({
-      balanceLine: "$0.00 · link this computer for $0.05 of free use",
+      balanceLine: "$0.00 · link this computer to your publik account",
       isLow: true,
       costLine: "About $0.010 per message on publik-balanced",
       addCreditUrl: "https://publikhq.com/claim/HK7F-2QWD",
@@ -292,7 +292,7 @@ describe("what the tray, settings and chat title are handed", () => {
     // The unlinked $0.00 line already says what to do; "running low" on top
     // of it would only repeat it less usefully.
     expect(publikBalanceMenuLabel({ ...base, balanceLine: UNLINKED_ZERO_BALANCE_LINE, isLow: true })).toBe(
-      "publik API: $0.00 · link this computer for $0.05 of free use"
+      "publik API: $0.00 · link this computer to your publik account"
     );
   });
 });

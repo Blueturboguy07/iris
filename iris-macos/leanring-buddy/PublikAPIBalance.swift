@@ -127,11 +127,11 @@ enum PublikAPIMoney {
 
     /// What an install that is not linked to a publik account shows at $0.00,
     /// in place of "$0.00 left". Since publik's migration 0059 (2026-09-28) a
-    /// new install is minted at $0.00 and the one free thing is $0.05 of use,
-    /// once per publik account, when a computer is linked — so this is the
-    /// line every fresh install starts on, and "$0.00 left" alone would read
-    /// as broken rather than as one step to take.
-    static let unlinkedZeroBalanceLine = "$0.00 · link this computer for $0.05 of free use"
+    /// new install is minted at $0.00, and since Nov 15, 2026 linking gives
+    /// nothing to spend (the one free offer is the plan's 7-day trial). This is
+    /// the line every fresh install starts on; "$0.00 left" alone would read
+    /// as broken rather than as one step to take. No amount (blind test r2).
+    static let unlinkedZeroBalanceLine = "$0.00 · link this computer to your publik account"
 
     /// `balanceLine(balanceMicros:)`, except that an unlinked install with
     /// nothing left gets `unlinkedZeroBalanceLine`.

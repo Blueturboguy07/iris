@@ -1327,7 +1327,7 @@ struct CompanionPanelView: View {
                 .foregroundColor(DS.Colors.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("Iris will register this Mac with publik to get it a key. Your balance starts at $0.00 and no card is asked for. Linking your publik account gives $0.05 of free use, once.")
+            Text("Iris will register this Mac with publik to get it a key. Your balance starts at $0.00, and you see it before anything is spent. A publik plan starts with a 7-day free trial.")
                 .font(.system(size: 10))
                 .foregroundColor(DS.Colors.textTertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1466,7 +1466,7 @@ struct CompanionPanelView: View {
 
     /// The balance, from the last thing the gateway said. An unlinked install
     /// at $0.00 — where every new install starts since publik's migration
-    /// 0059 — says how to get its one free $0.05 instead of "$0.00 left".
+    /// 0059 — says to link the computer instead of "$0.00 left".
     private var publikAPIBalanceLine: String {
         guard let walletSnapshot = publikAPIAccount.walletSnapshot else {
             return "publik API is set up"

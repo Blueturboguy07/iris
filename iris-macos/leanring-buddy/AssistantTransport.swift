@@ -23,9 +23,8 @@
 //      per-user, so exposure scaled with the number of accounts — which is
 //      what kept Iris from being publicly installable at all. publik API
 //      replaces it, paid by the person using it: a new computer starts at
-//      $0.00, and linking it to a publik account gives $0.05 of free use,
-//      once per account. The server route stays up for older installed
-//      builds; this build never calls it.
+//      $0.00, and the free offer is the 7-day trial of a plan. The server
+//      route stays up for older installed builds; this build never calls it.
 //    - The Claude Code OAuth token route (`sk-ant-oat…`, `claude setup-token`,
 //      importing an existing `claude login`) is gone for good. Anthropic's own
 //      terms forbid a third-party app collecting, storing or intermediating

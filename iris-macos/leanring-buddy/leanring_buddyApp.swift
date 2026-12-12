@@ -202,6 +202,11 @@ final class CompanionAppDelegate: NSObject, NSApplicationDelegate, UNUserNotific
                   + "step \(guideDeepLink.stepIndex.map(String.init) ?? "none")")
             guard menuBarPanelManager != nil else {
                 guideDeepLinkWaitingForLaunchToFinish = guideDeepLink
+                // The gate is up (blind test r2). Its window comes to the
+                // front, so the link gets a visible answer, and the app is
+                // kept for the pay box's "Install the app without Iris".
+                Publik.setAppWaitingForTheGate(guideDeepLink.slug)
+                publikGateWindow?.show()
                 return
             }
             openGuide(fromDeepLink: guideDeepLink)

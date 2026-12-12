@@ -7,9 +7,10 @@
 //  the gate itself (the screens, the wallet poll, the stored choice); this file
 //  draws one screen at a time and hands the pressed button back.
 //
-//  Closing the window quits Iris. There is no other way past the gate: the
-//  menu bar panel does not exist yet, so a hidden window would leave a process
-//  with nothing to show.
+//  Closing the window on the sign-in screen quits Iris: there is no other way
+//  past sign-in, and a hidden window would leave a process with nothing to
+//  show. Closing it on a pay screen closes the box (blind test r2): the gate
+//  answers "later", and Iris goes on without AI this time.
 //
 
 import AppKit
@@ -19,6 +20,11 @@ import SwiftUI
 /// The SwiftUI adapter from publikhq.com/sdk/publik.swift.md: draws the screen
 /// as a view and returns the button pressed. When the gate cancels the screen
 /// (the wallet poll saw the sign-in), the screen is cleared and nil goes back.
+extension String {
+    /// A gate action drawn as a link, not a button.
+    var isGateLink: Bool { self == Publik.withoutIrisButton.action }
+}
+
 @MainActor final class GateModel: ObservableObject, PublikGateUI {
     @Published var screen: Publik.Screen?
     private var pick: CheckedContinuation<String?, Never>?
@@ -50,12 +56,24 @@ struct PublikGateView: View {
                 }
                 HStack(spacing: 10) {
                     Spacer()
-                    ForEach(Array(screen.buttons.enumerated()), id: \.offset) { index, button in
-                        Button(button.label) { model.press(button.action) }
-                            .keyboardShortcut(index == 0 ? .defaultAction : .cancelAction)
+                    // Return presses the first button. Escape presses nothing:
+                    // it used to press "Use my own key", which stored a choice
+                    // the person never made.
+                    ForEach(Array(screen.buttons.filter { !$0.action.isGateLink }.enumerated()), id: \.offset) { index, button in
+                        if index == 0 {
+                            Button(button.label) { model.press(button.action) }
+                                .keyboardShortcut(.defaultAction)
+                        } else {
+                            Button(button.label) { model.press(button.action) }
+                        }
                     }
                 }
                 .padding(.top, 6)
+                // "Install the app without Iris" is a link under the buttons.
+                ForEach(Array(screen.buttons.filter { $0.action.isGateLink }.enumerated()), id: \.offset) { _, link in
+                    Button(link.label) { model.press(link.action) }
+                        .buttonStyle(.link)
+                }
             } else {
                 Text("Sign in with publik")
                     .font(.title2.weight(.semibold))
@@ -105,7 +123,14 @@ struct PublikGateView: View {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        onClose()
+        // A pay screen's close button closes the box (owner decision, Dec 12
+        // 2026); the gate then passes with no stored choice and closes the
+        // window itself. Anywhere else the close quits Iris, as before.
+        if model.screen?.id == "choose" {
+            model.press("later")
+        } else {
+            onClose()
+        }
         return false
     }
 }

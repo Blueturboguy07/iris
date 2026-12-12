@@ -10,8 +10,8 @@
 //  balance before telling anybody what it costs is the exact failure that rule
 //  exists to prevent, and it is invisible in manual testing because everything
 //  appears to work. Since publik's migration 0059 a new install is minted at
-//  $0.00; the one free thing is $0.05 of use, once per publik account, when a
-//  computer is linked.
+//  $0.00; since Nov 15, 2026 linking gives nothing to spend (the free offer is
+//  the plan's 7-day trial).
 //
 
 import Foundation
@@ -105,11 +105,12 @@ struct PublikAPIAccountTests {
         #expect(PublikAPIClaimState(wireValue: "anonymous") == .anonymous)
     }
 
-    @Test func anUnlinkedInstallAtZeroIsToldHowToGetItsFreeUse() {
+    @Test func anUnlinkedInstallAtZeroIsToldToLinkTheComputer() {
         // The line every new install starts on. "$0.00 left" alone would read
-        // as broken; this says the one step that gives $0.05 of free use.
+        // as broken; this says the one step to take. No amount: linking gives
+        // nothing to spend since Nov 15, 2026 (blind test r2).
         #expect(PublikAPIMoney.balanceLine(balanceMicros: 0, claimState: .anonymous)
-            == "$0.00 · link this computer for $0.05 of free use")
+            == "$0.00 · link this computer to your publik account")
         #expect(PublikAPIMoney.balanceLine(balanceMicros: 0, claimState: .anonymous)
             == PublikAPIMoney.unlinkedZeroBalanceLine)
         #expect(PublikAPIMoney.balanceLine(balanceMicros: 0, claimState: .claimed) == "$0.00 left")

@@ -61,8 +61,8 @@ struct PublikAPIDisclosureAcceptance: Sendable {
 ///
 /// An anonymous install has a real key but, since publik's migration 0059, a
 /// $0.00 balance: every metered call is refused with a 402 until it is linked
-/// to a publik account (which gives that account $0.05 of free use, once), a
-/// plan or a pack is added, or the reader pastes their own key. It also cannot
+/// to a publik account and a plan or a pack is added (linking alone gives
+/// nothing to spend since Nov 15, 2026), or the reader pastes their own key. It also cannot
 /// reach the largest model tier. Claiming it is what the CTA's primary button
 /// is for.
 enum PublikAPIClaimState: String, Sendable, Equatable {

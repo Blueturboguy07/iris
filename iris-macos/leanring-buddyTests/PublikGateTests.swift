@@ -63,8 +63,8 @@ struct PublikGateTests {
         let screen = Publik.gateScreen("choose", wallet)
         #expect(screen.title == "Choose how to pay for AI")
         #expect(screen.body == "You are signed in as @mann. This app uses AI. Get a publik plan, or use your own key.")
-        #expect(screen.buttons.map { $0.label } == ["Get a plan", "Use my own key"])
-        #expect(screen.buttons.map { $0.action } == ["get_plan", "own_key"])
+        #expect(screen.buttons.map { $0.label } == ["Get a plan", "Use my own key", "Install the app without Iris"])
+        #expect(screen.buttons.map { $0.action } == ["get_plan", "own_key", "without_iris"])
     }
 
     @Test func aPlanOrABalanceOffersToConnectIt() {
@@ -72,8 +72,8 @@ struct PublikGateTests {
         let plan = Publik.gateScreen("choose", wallet)
         #expect(plan.title == "Connect your plan")
         #expect(plan.body == "You are signed in as @mann. Your plan: Plus. Connect it to use AI in this app, or use your own key.")
-        #expect(plan.buttons.map { $0.label } == ["Connect your plan", "Use my own key"])
-        #expect(plan.buttons.map { $0.action } == ["connect", "own_key"])
+        #expect(plan.buttons.map { $0.label } == ["Connect your plan", "Use my own key", "Install the app without Iris"])
+        #expect(plan.buttons.map { $0.action } == ["connect", "own_key", "without_iris"])
 
         wallet.planKind = "pack"
         wallet.planLabel = nil
@@ -81,6 +81,21 @@ struct PublikGateTests {
         wallet.handle = nil
         let balance = Publik.gateScreen("choose", wallet)
         #expect(balance.body == "You are signed in to publik. Your balance: $1.50. Connect it to use AI in this app, or use your own key.")
+    }
+
+    /// Blind test r2, owner decision 6: the pay box links to the app's Direct
+    /// install, or to publik's /apps/without-iris when Iris does not know it.
+    @Test func thePayBoxLinksToInstallTheAppWithoutIris() {
+        Publik.setAppWaitingForTheGate(nil)
+        #expect(Publik.withoutIrisURL.absoluteString == "https://publikhq.com/apps/without-iris")
+        Publik.setAppWaitingForTheGate("nitroai")
+        #expect(Publik.withoutIrisURL.absoluteString == "https://publikhq.com/nitroai?download=auto")
+        // Only a slug travels.
+        Publik.setAppWaitingForTheGate("x?y=1&z")
+        #expect(Publik.withoutIrisURL.absoluteString == "https://publikhq.com/apps/without-iris")
+        Publik.setAppWaitingForTheGate(nil)
+        #expect("without_iris".isGateLink)
+        #expect(!"own_key".isGateLink)
     }
 
     @Test func a402IsTheServersMessageAndOneLink() {

@@ -36,7 +36,7 @@ import { createInterface } from "node:readline/promises";
 import { publikAppToken } from "./publik-app-token";
 
 export const APP_SLUG = "iris";
-export const APP_VERSION = "0.9.18";
+export const APP_VERSION = "0.9.19";
 /** false: the app calls no model. It still signs in and counts users; it skips the plan screen. */
 export const USES_AI = true;
 const ORIGIN = process.env.PUBLIK_ORIGIN || "https://publikhq.com"; // PUBLIK_ORIGIN: tests only

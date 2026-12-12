@@ -242,6 +242,26 @@ jobs:
           SIGNATURE="$(echo "$SPARKLE_ED_PRIVATE_KEY" | "$RUNNER_TEMP/bin/sign_update" --ed-key-file - -p dist/Iris-assistant.dmg)"
           printf '%s' "$SIGNATURE" > dist/Iris-assistant.dmg.edsig
 
+      # The appcast's other file: <asset-filename>.bundle-version, the
+      # CFBundleVersion of the Iris.app INSIDE the dmg. Sparkle compares an
+      # item's sparkle:version with the installed app's CFBundleVersion (the
+      # build number, 0.9.19 = 34), so the feed must send that number, not the
+      # marketing version. It is read from the packaged dmg, so it cannot
+      # differ from what a person installs. No file: the appcast skips the
+      # release (publik app/api/iris/appcast/route.ts).
+      - name: Record the build number for the update feed
+        working-directory: iris-macos
+        run: |
+          set -euo pipefail
+          MOUNT="$RUNNER_TEMP/iris-dmg"
+          mkdir -p "$MOUNT"
+          hdiutil attach -readonly -nobrowse -quiet -mountpoint "$MOUNT" dist/Iris-assistant.dmg
+          BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$MOUNT/Iris.app/Contents/Info.plist")"
+          hdiutil detach -quiet "$MOUNT"
+          echo "$BUILD" | grep -Eq '^[0-9]+(\.[0-9]+){0,3}$' || { echo "Not a build number: $BUILD"; exit 1; }
+          printf '%s\n' "$BUILD" > dist/Iris-assistant.dmg.bundle-version
+          echo "Iris build number: $BUILD"
+
       - name: Check the build opens
         working-directory: iris-macos
         env:
@@ -272,6 +292,7 @@ jobs:
           name: iris-macos
           path: |
             iris-macos/dist/Iris-assistant.dmg
+            iris-macos/dist/Iris-assistant.dmg.bundle-version
             iris-macos/dist/macos-signed.txt
           if-no-files-found: error
 
@@ -527,6 +548,7 @@ jobs:
               --notes "$RELEASE_NOTES"
           gh release upload "$IRIS_TAG" \
             release-assets/macos/*.dmg \
+            release-assets/macos/*.dmg.bundle-version \
             $(find release-assets/windows -name '*.exe') \
             $(find release-assets/macos -name '*.edsig' 2>/dev/null) \
             --clobber

@@ -134,6 +134,7 @@ fix in passing.
 
 - **Cut a release** (`git tag iris-v0.3.0 && git push --tags`) once the app has
   been used enough to trust it. Publishing is easier to do than undo.
+  A release without `Iris-assistant.dmg.bundle-version` gives Mac users no update.
 - **Patch pipeline, when wanted:** org-level `ANTHROPIC_API_KEY`; a PAT with
   `repo`+`workflow` as `GITHUB_DISPATCH_TOKEN` (the existing `GITHUB_TOKEN` is
   read-only and cannot dispatch); an org webhook to `/api/github/webhook` with
